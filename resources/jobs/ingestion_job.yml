@@ -1,0 +1,22 @@
+# ── Standalone: Bronze Ingestion Job ──────────────────────────────────
+resources:
+  jobs:
+    ingestion_job:
+      name: "[${bundle.environment}] Customer Segmentation — Bronze Ingestion"
+      description: "JDBC ingestion from PostgreSQL to Bronze Delta tables."
+      max_retries: 2
+      min_retry_interval_millis: 60000
+      job_clusters:
+        - job_cluster_key: ingest_cluster
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type_id}
+            num_workers: 2
+      tasks:
+        - task_key: bronze_ingestion
+          job_cluster_key: ingest_cluster
+          spark_python_task:
+            python_file: "../../src/ingestion/jdbc_ingest.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"

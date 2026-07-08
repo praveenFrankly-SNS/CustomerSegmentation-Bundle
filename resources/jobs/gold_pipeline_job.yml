@@ -1,0 +1,22 @@
+# ── Standalone: Gold Feature Pipeline Job ─────────────────────────────
+resources:
+  jobs:
+    gold_pipeline_job:
+      name: "[${bundle.environment}] Customer Segmentation — Gold Feature Pipeline"
+      description: "Assembles RFM, loyalty, and channel features into Gold customer_features."
+      max_retries: 2
+      min_retry_interval_millis: 60000
+      job_clusters:
+        - job_cluster_key: gold_cluster
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type_id}
+            num_workers: 2
+      tasks:
+        - task_key: gold_feature_pipeline
+          job_cluster_key: gold_cluster
+          spark_python_task:
+            python_file: "../../src/pipelines/gold/gold_feature_pipeline.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"

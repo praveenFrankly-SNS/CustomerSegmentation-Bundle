@@ -1,0 +1,43 @@
+# ── Standalone: Operations Monitoring Job ─────────────────────────────
+resources:
+  jobs:
+    monitoring_job:
+      name: "[${bundle.environment}] Customer Segmentation — Operations Monitoring"
+      description: "Runs pipeline, feature drift, and model monitors."
+      max_retries: 1
+      job_clusters:
+        - job_cluster_key: monitor_cluster
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type_id}
+            num_workers: 1
+      tasks:
+        - task_key: feature_drift_monitor
+          job_cluster_key: monitor_cluster
+          spark_python_task:
+            python_file: "../../src/operations/feature_monitor.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"
+
+        - task_key: model_monitor
+          depends_on:
+            - task_key: feature_drift_monitor
+          job_cluster_key: monitor_cluster
+          spark_python_task:
+            python_file: "../../src/operations/model_monitor.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"
+            - pypi:
+                package: "mlflow"
+
+        - task_key: pipeline_monitoring
+          depends_on:
+            - task_key: model_monitor
+          job_cluster_key: monitor_cluster
+          spark_python_task:
+            python_file: "../../src/operations/pipeline_monitor.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"

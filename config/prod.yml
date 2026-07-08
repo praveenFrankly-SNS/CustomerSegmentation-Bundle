@@ -1,0 +1,11 @@
+# =====================================================================
+# Customer Segmentation — Production Environment Overrides
+# =====================================================================
+
+pipeline:
+  catalog: cs_prod
+  secret_scope: retail-db-scope-prod
+  logging:
+    enabled: true
+  validation:
+    abort_on_failure: true

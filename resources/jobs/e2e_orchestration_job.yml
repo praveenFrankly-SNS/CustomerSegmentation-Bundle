@@ -1,0 +1,142 @@
+# =====================================================================
+# Customer Segmentation — DAB Job: End-to-End Orchestration DAG
+# =====================================================================
+# Full pipeline DAG — chains all tasks in dependency order:
+#
+#   platform_setup
+#        │
+#   bronze_ingestion
+#        │
+#   silver_pipeline
+#        │
+#   gold_feature_pipeline
+#        │
+#   ml_training
+#        │
+#   ml_batch_inference
+#        │
+#   feature_drift_monitor
+#        │
+#   pipeline_monitoring
+# =====================================================================
+
+resources:
+  jobs:
+    e2e_orchestration_job:
+      name: "[${bundle.environment}] Customer Segmentation — End-to-End Pipeline"
+      description: >
+        Full end-to-end orchestration DAG for the Customer Segmentation accelerator.
+        Chains platform setup, ingestion, medallion layers, ML training,
+        batch inference, and operations monitoring.
+
+      tags:
+        team: data-engineering
+        accelerator: customer-segmentation
+        environment: ${bundle.environment}
+
+      job_clusters:
+        - job_cluster_key: main_cluster
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type_id}
+            num_workers: 2
+            spark_conf:
+              "spark.databricks.delta.preview.enabled": "true"
+
+      tasks:
+
+        # ── Step 1: Platform Setup ────────────────────────────────────
+        - task_key: platform_setup
+          description: "Creates Unity Catalog schemas and operational tables"
+          job_cluster_key: main_cluster
+          spark_python_task:
+            python_file: "../../src/ingestion/setup_platform.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"
+
+        # ── Step 2: Bronze Ingestion ──────────────────────────────────
+        - task_key: bronze_ingestion
+          description: "JDBC ingestion from PostgreSQL to Bronze Delta"
+          depends_on:
+            - task_key: platform_setup
+          job_cluster_key: main_cluster
+          spark_python_task:
+            python_file: "../../src/ingestion/jdbc_ingest.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"
+
+        # ── Step 3: Silver Conformation + DQ ─────────────────────────
+        - task_key: silver_pipeline
+          description: "Conforms and validates Bronze data to Silver layer with DQ checks"
+          depends_on:
+            - task_key: bronze_ingestion
+          job_cluster_key: main_cluster
+          spark_python_task:
+            python_file: "../../src/pipelines/silver/silver_pipeline.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"
+
+        # ── Step 4: Gold Feature Engineering ─────────────────────────
+        - task_key: gold_feature_pipeline
+          description: "Assembles RFM + loyalty + channel features into Gold customer_features table"
+          depends_on:
+            - task_key: silver_pipeline
+          job_cluster_key: main_cluster
+          spark_python_task:
+            python_file: "../../src/pipelines/gold/gold_feature_pipeline.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"
+
+        # ── Step 5: ML Model Training ─────────────────────────────────
+        - task_key: ml_training
+          description: "Trains K-Means clustering model with silhouette evaluation and MLflow logging"
+          depends_on:
+            - task_key: gold_feature_pipeline
+          job_cluster_key: main_cluster
+          spark_python_task:
+            python_file: "../../src/pipelines/ml/ml_pipeline.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"
+            - pypi:
+                package: "mlflow"
+
+        # ── Step 6: Batch Inference & Profiling ──────────────────────
+        - task_key: ml_batch_inference
+          description: "Generates segment profiles, centroids, preference views"
+          depends_on:
+            - task_key: ml_training
+          job_cluster_key: main_cluster
+          spark_python_task:
+            python_file: "../../src/pipelines/ml/batch/batch_inference.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"
+
+        # ── Step 7: Feature Drift Monitoring ─────────────────────────
+        - task_key: feature_drift_monitor
+          description: "Computes feature drift vs. baseline and logs to operations schema"
+          depends_on:
+            - task_key: ml_batch_inference
+          job_cluster_key: main_cluster
+          spark_python_task:
+            python_file: "../../src/operations/feature_monitor.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"
+
+        # ── Step 8: Pipeline Monitor ──────────────────────────────────
+        - task_key: pipeline_monitoring
+          description: "Audits execution log for SLA breaches and task failures"
+          depends_on:
+            - task_key: feature_drift_monitor
+          job_cluster_key: main_cluster
+          spark_python_task:
+            python_file: "../../src/operations/pipeline_monitor.py"
+          libraries:
+            - pypi:
+                package: "pyyaml"

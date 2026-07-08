@@ -1,0 +1,11 @@
+# =====================================================================
+# Customer Segmentation — Staging Environment Overrides
+# =====================================================================
+
+pipeline:
+  catalog: cs_staging
+  secret_scope: retail-db-scope-staging
+  logging:
+    enabled: true
+  validation:
+    abort_on_failure: true

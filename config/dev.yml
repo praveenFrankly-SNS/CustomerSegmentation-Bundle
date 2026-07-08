@@ -1,0 +1,11 @@
+# =====================================================================
+# Customer Segmentation — Dev Environment Overrides
+# =====================================================================
+
+pipeline:
+  catalog: cs_dev
+  secret_scope: retail-db-scope
+  logging:
+    enabled: true
+  validation:
+    abort_on_failure: false

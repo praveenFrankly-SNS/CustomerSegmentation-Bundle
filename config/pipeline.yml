@@ -1,0 +1,64 @@
+# =====================================================================
+# Customer Segmentation — Centralized Pipeline Configuration
+# =====================================================================
+# All pipeline scripts load this file via src/shared/utils/config_loader.py.
+# Environment-specific overrides are in config/{env}.yml.
+# =====================================================================
+
+pipeline:
+  write_mode: overwrite               # snapshot full load each run
+  catalog: cs_dev                     # target UC catalog (overridden per env)
+  bronze_schema: bronze
+  silver_schema: silver
+  gold_schema: gold
+  operations_schema: operations
+  secret_scope: retail-db-scope       # Databricks secret scope name
+  validation:
+    enabled: true                     # enable post-load row count / key checks
+    abort_on_failure: false           # quarantine bad rows; do not abort pipeline
+  logging:
+    enabled: true                     # log execution metrics to operations tables
+  retry:
+    max_attempts: 3
+    backoff_seconds: 60
+
+# ── Silver Layer ──────────────────────────────────────────────────────
+silver:
+  schema: silver
+  quality_validation: true            # run null/range/format DQ checks
+  business_validation: true           # run referential integrity checks
+  reject_on_dq_failure: false         # quarantine rejects; do not abort
+  abort_on_br_failure: false          # flag business violations; continue
+  rejected_records_table: operations.rejected_records
+  transformation_log_table: operations.transformation_log
+
+# ── Gold Layer ────────────────────────────────────────────────────────
+gold:
+  schema: gold
+  feature_table: customer_features
+  segment_table: customer_segments
+  centroid_table: segment_centroids
+  preference_table: segment_preferences
+
+# ── JDBC Ingestion ────────────────────────────────────────────────────
+ingestion:
+  num_partitions: 4                   # parallel JDBC read partitions
+  tables:
+    - source: "customers.customers"
+      target: "customers"
+    - source: "customers.customer_addresses"
+      target: "customer_addresses"
+    - source: "customers.loyalty_program"
+      target: "loyalty_program"
+    - source: "products.products"
+      target: "products"
+    - source: "products.product_categories"
+      target: "product_categories"
+    - source: "orders.orders"
+      target: "orders"
+    - source: "orders.order_items"
+      target: "order_items"
+    - source: "ref.stores"
+      target: "ref_stores"
+    - source: "marketing.promotions"
+      target: "promotions"
