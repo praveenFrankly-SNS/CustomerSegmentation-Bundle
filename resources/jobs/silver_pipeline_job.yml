@@ -4,19 +4,14 @@ resources:
     silver_pipeline_job:
       name: "[${bundle.environment}] Customer Segmentation — Silver Pipeline"
       description: "Conforms and DQ-validates Bronze data to the Silver layer."
-      max_retries: 2
-      min_retry_interval_millis: 60000
-      job_clusters:
-        - job_cluster_key: silver_cluster
-          new_cluster:
-            spark_version: ${var.spark_version}
-            node_type_id: ${var.node_type_id}
-            num_workers: 2
       tasks:
         - task_key: silver_pipeline
-          job_cluster_key: silver_cluster
+          max_retries: 2
+          min_retry_interval_millis: 60000
+          environment_key: default
           spark_python_task:
             python_file: "../../src/pipelines/silver/silver_pipeline.py"
-          libraries:
-            - pypi:
-                package: "pyyaml"
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"

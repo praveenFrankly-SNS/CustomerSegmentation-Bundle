@@ -3,19 +3,14 @@ resources:
   jobs:
     platform_setup_job:
       name: "[${bundle.environment}] Customer Segmentation — Platform Setup"
-      description: "Creates UC schemas and operations tables. Run once per environment."
-      max_retries: 1
-      job_clusters:
-        - job_cluster_key: setup_cluster
-          new_cluster:
-            spark_version: ${var.spark_version}
-            node_type_id: ${var.node_type_id}
-            num_workers: 1
+      description: "Creates UC schemas and operational tables. Run once per environment."
       tasks:
         - task_key: platform_setup
-          job_cluster_key: setup_cluster
-          spark_python_task:
-            python_file: "../../src/ingestion/setup_platform.py"
-          libraries:
-            - pypi:
-                package: "pyyaml"
+          max_retries: 1
+          environment_key: default
+          notebook_task:
+            notebook_path: "../../notebooks/00_setup_platform.py"
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"

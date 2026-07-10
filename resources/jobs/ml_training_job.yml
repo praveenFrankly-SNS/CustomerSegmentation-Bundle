@@ -4,21 +4,14 @@ resources:
     ml_training_job:
       name: "[${bundle.environment}] Customer Segmentation — ML Training"
       description: "Trains K-Means clustering model on Gold customer_features."
-      max_retries: 2
-      min_retry_interval_millis: 60000
-      job_clusters:
-        - job_cluster_key: ml_cluster
-          new_cluster:
-            spark_version: ${var.spark_version}
-            node_type_id: ${var.node_type_id}
-            num_workers: 4
       tasks:
         - task_key: ml_training
-          job_cluster_key: ml_cluster
+          max_retries: 2
+          min_retry_interval_millis: 60000
+          environment_key: default
           spark_python_task:
             python_file: "../../src/pipelines/ml/ml_pipeline.py"
-          libraries:
-            - pypi:
-                package: "pyyaml"
-            - pypi:
-                package: "mlflow"
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"

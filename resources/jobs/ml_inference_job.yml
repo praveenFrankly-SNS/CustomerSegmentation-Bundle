@@ -1,21 +1,17 @@
-# ── Standalone: ML Batch Inference Job ────────────────────────────────
+# ── Standalone: ML Inference & BI Profiling Job ───────────────────────
 resources:
   jobs:
     ml_inference_job:
-      name: "[${bundle.environment}] Customer Segmentation — Batch Inference"
-      description: "Generates segment profiles, centroids, preferences, and Gold views."
-      max_retries: 1
-      job_clusters:
-        - job_cluster_key: inference_cluster
-          new_cluster:
-            spark_version: ${var.spark_version}
-            node_type_id: ${var.node_type_id}
-            num_workers: 2
+      name: "[${bundle.environment}] Customer Segmentation — Inference & Profiling"
+      description: "Applies registered model for batch predictions and builds Gold BI views."
       tasks:
         - task_key: ml_batch_inference
-          job_cluster_key: inference_cluster
+          max_retries: 2
+          min_retry_interval_millis: 60000
+          environment_key: default
           spark_python_task:
             python_file: "../../src/pipelines/ml/batch/batch_inference.py"
-          libraries:
-            - pypi:
-                package: "pyyaml"
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"
