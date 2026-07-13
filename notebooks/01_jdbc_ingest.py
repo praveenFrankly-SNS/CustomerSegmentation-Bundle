@@ -35,7 +35,7 @@ spark = SparkSession.builder.getOrCreate()
 # MAGIC %md
 # MAGIC ### Configuration & Input Parameters
 # COMMAND ----------
-dbutils.widgets.text("catalog", "retail_dev", "Catalog Name")
+dbutils.widgets.text("catalog", "cs_dev", "Catalog Name")
 dbutils.widgets.text("schema", "bronze", "Bronze Schema")
 dbutils.widgets.text("environment", "dev", "Environment (dev/staging/prod)")
 dbutils.widgets.text("secret_scope", "supabase-creds", "Secret Scope")

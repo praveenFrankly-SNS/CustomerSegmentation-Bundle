@@ -43,7 +43,7 @@ spark = SparkSession.builder.getOrCreate()
 logger = get_logger("customer_segmentation_ml")
 
 # Setup widgets
-dbutils.widgets.text("catalog", "retail_dev", "Catalog Name")
+dbutils.widgets.text("catalog", "cs_dev", "Catalog Name")
 dbutils.widgets.text("environment", "dev", "Environment (dev/staging/prod)")
 
 config = get_config(dbutils)
@@ -59,7 +59,15 @@ features_df = spark.table(features_table)
 logger.info(f"Loaded feature matrix with {features_df.count()} customer records.")
 
 # 2. Resolve Model Configurations
-models_cfg = load_config() # Loads models.yml and pipeline configs merged
+import yaml
+pipeline_cfg = load_config()
+models_cfg_path = f"{project_root}/config/models.yml"
+logger.info(f"Loading model configurations from: {models_cfg_path}")
+with open(models_cfg_path) as f:
+    models_cfg = yaml.safe_load(f) or {}
+
+# Merge the configurations
+merged_cfg = {**pipeline_cfg, **models_cfg}
 
 # Define Model Path in DBFS
 model_path = "dbfs:/models/customer_segmentation/kmeans_model"
@@ -70,7 +78,7 @@ logger.info("Executing ML Training Pipeline...")
 train_start = time.time()
 pipeline_model = run_training_pipeline(
     features_df=features_df,
-    config=models_cfg,
+    config=merged_cfg,
     model_save_path=model_path
 )
 train_duration = time.time() - train_start
@@ -81,7 +89,7 @@ logger.info("Executing ML Prediction Pipeline...")
 predict_start = time.time()
 predictions_raw = run_prediction_pipeline(
     features_df=features_df,
-    config=models_cfg,
+    config=merged_cfg,
     model_path=model_path
 )
 predict_duration = time.time() - predict_start

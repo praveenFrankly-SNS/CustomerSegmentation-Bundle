@@ -39,7 +39,7 @@ spark = SparkSession.builder.getOrCreate()
 logger = get_logger("bronze_to_silver")
 # COMMAND ----------
 # Setup widgets
-dbutils.widgets.text("catalog", "retail_dev", "Catalog Name")
+dbutils.widgets.text("catalog", "cs_dev", "Catalog Name")
 dbutils.widgets.text("environment", "dev", "Environment (dev/staging/prod)")
 # COMMAND ----------
 config = get_config(dbutils)

@@ -40,7 +40,7 @@ spark = SparkSession.builder.getOrCreate()
 # MAGIC ### Configuration Widgets
 # MAGIC We configure widgets to make the catalog and environment names dynamic in the Databricks UI.
 # COMMAND ----------
-dbutils.widgets.text("catalog", "retail_dev", "Catalog Name")
+dbutils.widgets.text("catalog", "cs_dev", "Catalog Name")
 dbutils.widgets.text("environment", "dev", "Environment (dev/staging/prod)")
 
 # Retrieve parameters using unified config layer
