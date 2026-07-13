@@ -8,6 +8,7 @@ model:
     k: 5
     seed: 42
   min_silhouette_threshold: 0.25      # minimum acceptable silhouette score
+  save_path: "dbfs:/models/customer_segmentation/kmeans_model"
 
 scaling:
   method: standard                    # standard | minmax

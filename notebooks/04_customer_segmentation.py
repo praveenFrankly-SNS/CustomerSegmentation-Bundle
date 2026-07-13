@@ -69,8 +69,8 @@ with open(models_cfg_path) as f:
 # Merge the configurations
 merged_cfg = {**pipeline_cfg, **models_cfg}
 
-# Define Model Path in DBFS
-model_path = "dbfs:/models/customer_segmentation/kmeans_model"
+# Define Model Path in DBFS or UC Volume (resolved from config)
+model_path = merged_cfg.get("model", {}).get("save_path", "dbfs:/models/customer_segmentation/kmeans_model")
 logger.info(f"Configured model storage path: {model_path}")
 
 # 3. Execute Training Pipeline

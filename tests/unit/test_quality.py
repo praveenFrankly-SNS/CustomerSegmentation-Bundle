@@ -10,7 +10,7 @@ def test_run_entity_quality_checks_customers(spark):
     schema = StructType([
         StructField("customer_id", StringType(), True),
         StructField("email",       StringType(), True),
-        StructField("signup_date", DateType(), True),
+        StructField("registration_date", DateType(), True),
         StructField("lifecycle_status", StringType(), True),
     ])
     
@@ -38,4 +38,4 @@ def test_run_entity_quality_checks_customers(spark):
     # Violations check
     rule_names = [v["rule_name"] for v in violations]
     assert "null_keys_customer_id" in rule_names
-    assert "future_signup_date" in rule_names
+    assert "future_registration_date" in rule_names

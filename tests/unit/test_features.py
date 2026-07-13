@@ -45,14 +45,13 @@ def test_calculate_spending_metrics(spark):
 
 def test_calculate_loyalty_metrics(spark):
     schema = StructType([
-        StructField("loyalty_id", StringType(), True),
         StructField("customer_id", StringType(), True),
         StructField("loyalty_tier", StringType(), True),
-        StructField("current_points", IntegerType(), True),
-        StructField("joined_at", DateType(), True),
+        StructField("loyalty_points", IntegerType(), True),
+        StructField("enrollment_date", DateType(), True),
     ])
     data = [
-        ("L1", "C01", "gold", 500, date(2023, 1, 1))
+        ("C01", "gold", 500, date(2023, 1, 1))
     ]
     df = spark.createDataFrame(data, schema=schema)
     res = calculate_loyalty_metrics(df, "2023-06-01")
