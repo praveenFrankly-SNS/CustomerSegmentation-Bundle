@@ -3,10 +3,13 @@ from pyspark.ml import PipelineModel
 from src.ml.feature_selection import select_features
 from src.ml.preprocessing import preprocess_data
 from src.ml.pipeline import build_pipeline
+from src.shared.logger import get_logger
 
-def run_training_pipeline(features_df: DataFrame, config: dict, model_save_path: str) -> PipelineModel:
+logger = get_logger("ml_training")
+
+def run_training_pipeline(features_df: DataFrame, config: dict, model_save_path: str = None) -> PipelineModel:
     """
-    Orchestrates the training pipeline: feature selection, preprocessing, pipeline fitting, and persistence.
+    Orchestrates the training pipeline: feature selection, preprocessing, pipeline fitting.
     """
     features = config.get("features", [])
     
@@ -22,7 +25,7 @@ def run_training_pipeline(features_df: DataFrame, config: dict, model_save_path:
     # 4. Train/Fit PipelineModel
     model = pipeline.fit(preprocessed_df)
     
-    # 5. Persist Model using native Spark ML persistence
-    model.write().overwrite().save(model_save_path)
+    # 5. Model persistence skipped for Phase 5
+    logger.info("Model persistence skipped. This will be implemented in the MLflow phase.")
     
     return model

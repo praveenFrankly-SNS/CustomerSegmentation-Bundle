@@ -73,7 +73,7 @@ def profile_segments(predictions_df: DataFrame, features_df: DataFrame, catalog:
             # Remaining are Occasional Shoppers / Price Sensitive
             remaining_filtered = [c for c in remaining_filtered if c["cluster_id"] not in assigned_clusters]
             for c in remaining_filtered:
-                if c["avg_spend"] < centroids_sorted_by_spend[-1]["avg_spend"] * 1.5:
+                if float(c["avg_spend"] or 0) < float(centroids_sorted_by_spend[-1]["avg_spend"] or 0) * 1.5:
                     labels[c["cluster_id"]] = "Price Sensitive"
                 else:
                     labels[c["cluster_id"]] = "Occasional Shoppers"
