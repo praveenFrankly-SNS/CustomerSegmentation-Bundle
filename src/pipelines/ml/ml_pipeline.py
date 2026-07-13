@@ -113,7 +113,7 @@ def main():
 
     output_df = output_df.withColumn("pipeline_run_id", lit(run_id))
 
-    output_df.write.format("delta").mode("overwrite").saveAsTable(
+    output_df.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(
         f"{catalog}.{gold}.customer_segments"
     )
     assigned = output_df.count()

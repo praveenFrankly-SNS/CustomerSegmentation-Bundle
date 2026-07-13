@@ -10,6 +10,9 @@ resources:
           environment_key: default
           notebook_task:
             notebook_path: "../../notebooks/00_setup_platform.py"
+            base_parameters:
+              catalog: ${var.catalog_name}
+              environment: ${var.environment}
       environments:
         - environment_key: default
           spec:

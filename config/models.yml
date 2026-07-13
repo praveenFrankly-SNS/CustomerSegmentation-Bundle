@@ -2,31 +2,32 @@
 # Customer Segmentation — ML Model Configuration
 # =====================================================================
 
-clustering:
+model:
   algorithm: kmeans
-  k_min: 3                            # minimum cluster count to evaluate
-  k_max: 7                            # maximum cluster count to evaluate
-  seed: 42
+  parameters:
+    k: 5
+    seed: 42
   min_silhouette_threshold: 0.25      # minimum acceptable silhouette score
-                                      # if best score is below this, model
-                                      # registration is skipped and a WARN is logged
-  features:
-    - tenure_days
-    - total_orders
-    - total_spend
-    - avg_order_value
-    - recency_days
-    - promo_use_ratio
-    - loyalty_points
-    - loyalty_tier_code
+
+scaling:
+  method: standard                    # standard | minmax
+
+features:
+  - tenure_days
+  - total_orders
+  - total_spend
+  - avg_order_value
+  - recency_days
+  - promo_use_ratio
+  - loyalty_points
+  - loyalty_tier_code
 
 mlflow:
   experiment_path: "/Shared/Customer_Segmentation_ML"
   registered_model_name: "customer_segmentation_kmeans"
 
 # ── Segment Label Mapping ─────────────────────────────────────────────
-# Human-readable labels assigned to each cluster ID after training.
-# Update these after profiling centroids to give them business meaning.
+# Default segment labels based on dynamic profiling heuristics.
 segment_labels:
   0: "VIP / High Value"
   1: "Loyal Regulars"

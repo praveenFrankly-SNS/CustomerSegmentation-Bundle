@@ -67,7 +67,7 @@ def main():
         .withColumn("inference_time", lit(datetime.now(timezone.utc).isoformat()))
     )
 
-    centroids.write.format("delta").mode("overwrite").saveAsTable(
+    centroids.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(
         f"{catalog}.{gold}.segment_centroids"
     )
     logger.success("Segment centroids saved", segments=centroids.count())
@@ -96,7 +96,7 @@ def main():
         ORDER BY c.segment_id
     """).withColumn("inference_run_id", lit(run_id))
 
-    pref_df.write.format("delta").mode("overwrite").saveAsTable(
+    pref_df.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(
         f"{catalog}.{gold}.segment_preferences"
     )
     logger.success("Segment preferences saved")

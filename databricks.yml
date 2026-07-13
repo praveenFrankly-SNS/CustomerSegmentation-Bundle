@@ -22,7 +22,7 @@ variables:
     default: "Standard_D3_v2"
   secret_scope:
     description: "Databricks secret scope holding DB credentials."
-    default: "retail-db-scope"
+    default: "supabase-creds"
 
 
 # ── Targets ───────────────────────────────────────────────────────────

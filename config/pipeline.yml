@@ -12,7 +12,7 @@ pipeline:
   silver_schema: silver
   gold_schema: gold
   operations_schema: operations
-  secret_scope: retail-db-scope       # Databricks secret scope name
+  secret_scope: supabase-creds       # Databricks secret scope name
   validation:
     enabled: true                     # enable post-load row count / key checks
     abort_on_failure: false           # quarantine bad rows; do not abort pipeline
@@ -44,21 +44,33 @@ gold:
 ingestion:
   num_partitions: 4                   # parallel JDBC read partitions
   tables:
-    - source: "customers.customers"
+    - source: "customer.customers"
       target: "customers"
-    - source: "customers.customer_addresses"
+    - source: "customer.customer_addresses"
       target: "customer_addresses"
-    - source: "customers.loyalty_program"
-      target: "loyalty_program"
-    - source: "products.products"
+    - source: "customer.loyalty_accounts"
+      target: "loyalty_accounts"
+    - source: "customer.customer_preferences"
+      target: "customer_preferences"
+    - source: "product.products"
       target: "products"
-    - source: "products.product_categories"
-      target: "product_categories"
-    - source: "orders.orders"
+    - source: "product.categories"
+      target: "categories"
+    - source: "product.brands"
+      target: "brands"
+    - source: "store.stores"
+      target: "stores"
+    - source: "sales.orders"
       target: "orders"
-    - source: "orders.order_items"
+    - source: "sales.order_items"
       target: "order_items"
-    - source: "ref.stores"
-      target: "ref_stores"
+    - source: "sales.payments"
+      target: "payments"
+    - source: "ref.payment_methods"
+      target: "payment_methods"
+    - source: "marketing.campaigns"
+      target: "campaigns"
     - source: "marketing.promotions"
       target: "promotions"
+    - source: "marketing.coupon_redemptions"
+      target: "coupon_redemptions"

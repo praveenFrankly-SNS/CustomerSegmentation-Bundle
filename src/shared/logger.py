@@ -5,6 +5,9 @@
 # to the operations Delta metadata tables.
 # =====================================================================
 
+import logging
+import json
+import sys
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
@@ -13,12 +16,54 @@ from pyspark.sql.types import (
     StructType, StructField, StringType, LongType,
     DoubleType, DateType, TimestampType
 )
-from src.shared.logger.pipeline_logger import PipelineLogger
 from src.shared.constants import OPERATIONS, EXECUTION_LOG
+
+
+class PipelineLogger:
+    """
+    Structured logger that emits JSON-formatted log lines to stdout.
+    Each line includes: timestamp, level, module, run_id, and message.
+    """
+    def __init__(self, module: str, run_id: str = "unknown"):
+        self.module = module
+        self.run_id = run_id
+        self._logger = logging.getLogger(module)
+        if not self._logger.handlers:
+            handler = logging.StreamHandler(sys.stdout)
+            handler.setFormatter(logging.Formatter("%(message)s"))
+            self._logger.addHandler(handler)
+        self._logger.setLevel(logging.DEBUG)
+
+    def _format(self, level: str, message: str, **kwargs) -> str:
+        payload = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "level": level,
+            "module": self.module,
+            "run_id": self.run_id,
+            "message": message,
+        }
+        payload.update(kwargs)
+        return json.dumps(payload)
+
+    def info(self, message: str, **kwargs):
+        self._logger.info(self._format("INFO", message, **kwargs))
+
+    def warn(self, message: str, **kwargs):
+        self._logger.warning(self._format("WARN", message, **kwargs))
+
+    def error(self, message: str, **kwargs):
+        self._logger.error(self._format("ERROR", message, **kwargs))
+
+    def debug(self, message: str, **kwargs):
+        self._logger.debug(self._format("DEBUG", message, **kwargs))
+
+    def success(self, message: str, **kwargs):
+        self._logger.info(self._format("SUCCESS", message, **kwargs))
+
 
 class AcceleratorLogger:
     """
-    Unified logger class wrapping structural JS`ON stdout log prints and
+    Unified logger class wrapping structural JSON stdout log prints and
     database execution log table insertions.
     """
     def __init__(self, module_name: str, run_id: Optional[str] = None):
@@ -77,16 +122,13 @@ class AcceleratorLogger:
             df.write.mode("append").saveAsTable(log_table)
             self.info("Delta execution log appended successfully", log_table=log_table, status=status, table=table_name)
         except Exception as err:
-            self.stdout_logger.warning(
-                self.stdout_logger._format(
-                    "WARN", 
-                    f"Could not insert execution log to Delta table: {err}. Logging metadata via stdout instead.",
-                    status=status,
-                    table=table_name,
-                    rows_processed=rows_processed,
-                    duration_s=round(duration_seconds, 2),
-                    message=message
-                )
+            self.stdout_logger.warn(
+                f"Could not insert execution log to Delta table: {err}. Logging metadata via stdout instead.",
+                status=status,
+                table=table_name,
+                rows_processed=rows_processed,
+                duration_s=round(duration_seconds, 2),
+                execution_message=message
             )
 
 

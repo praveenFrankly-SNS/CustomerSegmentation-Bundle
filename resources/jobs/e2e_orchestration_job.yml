@@ -42,6 +42,9 @@ resources:
           environment_key: default
           notebook_task:
             notebook_path: "../../notebooks/00_setup_platform.py"
+            base_parameters:
+              catalog: ${var.catalog_name}
+              environment: ${var.environment}
 
         # ── Step 2: Bronze Ingestion ──────────────────────────────────
         - task_key: bronze_ingestion
@@ -51,6 +54,9 @@ resources:
           environment_key: default
           notebook_task:
             notebook_path: "../../notebooks/01_jdbc_ingest.py"
+            base_parameters:
+              catalog: ${var.catalog_name}
+              environment: ${var.environment}
 
         # ── Step 3: Silver Conformation + DQ ─────────────────────────
         - task_key: silver_pipeline
@@ -58,8 +64,11 @@ resources:
           depends_on:
             - task_key: bronze_ingestion
           environment_key: default
-          spark_python_task:
-            python_file: "../../src/pipelines/silver/silver_pipeline.py"
+          notebook_task:
+            notebook_path: "../../notebooks/02_bronze_to_silver.py"
+            base_parameters:
+              catalog: ${var.catalog_name}
+              environment: ${var.environment}
 
         # ── Step 4: Gold Feature Engineering ─────────────────────────
         - task_key: gold_feature_pipeline
@@ -67,8 +76,11 @@ resources:
           depends_on:
             - task_key: silver_pipeline
           environment_key: default
-          spark_python_task:
-            python_file: "../../src/pipelines/gold/gold_feature_pipeline.py"
+          notebook_task:
+            notebook_path: "../../notebooks/03_gold_features.py"
+            base_parameters:
+              catalog: ${var.catalog_name}
+              environment: ${var.environment}
 
         # ── Step 5: ML Model Training ─────────────────────────────────
         - task_key: ml_training

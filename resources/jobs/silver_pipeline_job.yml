@@ -9,8 +9,11 @@ resources:
           max_retries: 2
           min_retry_interval_millis: 60000
           environment_key: default
-          spark_python_task:
-            python_file: "../../src/pipelines/silver/silver_pipeline.py"
+          notebook_task:
+            notebook_path: "../../notebooks/02_bronze_to_silver.py"
+            base_parameters:
+              catalog: ${var.catalog_name}
+              environment: ${var.environment}
       environments:
         - environment_key: default
           spec:
