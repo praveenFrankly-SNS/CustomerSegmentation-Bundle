@@ -281,11 +281,19 @@ with mlflow.start_run(run_name=f"kmeans_segmentation_{datetime.now(timezone.utc)
     run_durations["profiling"] = time.time() - profiling_start
     logger.info(f"Profiling completed in {run_durations['profiling']:.2f} seconds. Assigned labels: {labels_mapping}")
 
+    # 5.5. Apply Customer Characteristics Layer (Secondary Business Attributes)
+    logger.info("Applying Customer Characteristics Layer to generate secondary attributes...")
+    from src.business.characteristics import generate_customer_characteristics
+    final_predictions_tagged = generate_customer_characteristics(
+        predictions_df=final_predictions,
+        features_df=features_df
+    )
+
     # 6. Save Labeled Segments to Delta (gold.customer_segments)
-    logger.info("Saving customer segments to Gold Delta storage...")
+    logger.info("Saving customer segments with characteristics to Gold Delta storage...")
     save_start = time.time()
     rows_saved = save_customer_segments(
-        df=final_predictions,
+        df=final_predictions_tagged,
         catalog=catalog,
         schema=GOLD,
         model_version="2.0.0"
