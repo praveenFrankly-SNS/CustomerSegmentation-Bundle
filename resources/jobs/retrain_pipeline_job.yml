@@ -1,0 +1,48 @@
+# =====================================================================
+# Customer Segmentation — DAB Job: Retrain and Refresh Pipeline
+# =====================================================================
+# Retraining pipeline DAG — retrains the K-Means model on current features
+# and regenerates segment assignments and statistics.
+# =====================================================================
+
+resources:
+  jobs:
+    retrain_pipeline_job:
+      name: "[${bundle.environment}] Customer Segmentation — Retrain & Refresh"
+      description: >
+        Retrains the K-Means clustering model on Gold customer features,
+        assigns customers to new segments, and updates downstream SQL views.
+
+      tags:
+        team: data-science
+        accelerator: customer-segmentation
+        environment: ${bundle.environment}
+
+      tasks:
+        # ── Task 1: ML Model Training ─────────────────────────────────
+        - task_key: ml_training
+          description: "Trains K-Means clustering model with silhouette evaluation and MLflow logging"
+          environment_key: default
+          notebook_task:
+            notebook_path: "../../notebooks/05_ml_training.py"
+            base_parameters:
+              catalog: ${var.catalog_name}
+              environment: ${var.environment}
+
+        # ── Task 2: Batch Inference & Profiling ──────────────────────
+        - task_key: ml_batch_inference
+          description: "Generates segment profiles, centroids, preference views"
+          depends_on:
+            - task_key: ml_training
+          environment_key: default
+          notebook_task:
+            notebook_path: "../../notebooks/06_batch_inference.py"
+            base_parameters:
+              catalog: ${var.catalog_name}
+              environment: ${var.environment}
+
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"
+

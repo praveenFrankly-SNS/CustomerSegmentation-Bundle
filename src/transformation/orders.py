@@ -60,5 +60,5 @@ def transform_payment_methods(df: DataFrame) -> DataFrame:
     """
     return df.select(
         col("payment_method_id"),
-        trim(col("payment_method_name")).alias("payment_method_name"),
+        trim(col("method_name")).alias("payment_method_name"),
     )

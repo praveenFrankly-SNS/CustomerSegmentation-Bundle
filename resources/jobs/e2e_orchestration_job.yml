@@ -88,8 +88,11 @@ resources:
           depends_on:
             - task_key: gold_feature_pipeline
           environment_key: default
-          spark_python_task:
-            python_file: "../../src/pipelines/ml/ml_pipeline.py"
+          notebook_task:
+            notebook_path: "../../notebooks/05_ml_training.py"
+            base_parameters:
+              catalog: ${var.catalog_name}
+              environment: ${var.environment}
 
         # ── Step 6: Batch Inference & Profiling ──────────────────────
         - task_key: ml_batch_inference
@@ -97,27 +100,24 @@ resources:
           depends_on:
             - task_key: ml_training
           environment_key: default
-          spark_python_task:
-            python_file: "../../src/pipelines/ml/batch/batch_inference.py"
+          notebook_task:
+            notebook_path: "../../notebooks/06_batch_inference.py"
+            base_parameters:
+              catalog: ${var.catalog_name}
+              environment: ${var.environment}
 
-        # ── Step 7: Feature Drift Monitoring ─────────────────────────
-        - task_key: feature_drift_monitor
-          description: "Computes feature drift vs. baseline and logs to operations schema"
+        # ── Step 7: Feature Drift + Pipeline Monitoring ───────────────
+        - task_key: pipeline_monitoring
+          description: "Computes feature drift, audits SLA breaches, and writes daily monitoring summary"
           depends_on:
             - task_key: ml_batch_inference
           environment_key: default
-          spark_python_task:
-            python_file: "../../src/operations/feature_monitor.py"
-
-        # ── Step 8: Pipeline Monitor ──────────────────────────────────
-        - task_key: pipeline_monitoring
-          description: "Audits execution log for SLA breaches and task failures"
-          depends_on:
-            - task_key: feature_drift_monitor
-          environment_key: default
-          spark_python_task:
-            python_file: "../../src/operations/pipeline_monitor.py"
+          notebook_task:
+            notebook_path: "../../notebooks/07_monitoring.py"
+            base_parameters:
+              catalog: ${var.catalog_name}
+              environment: ${var.environment}
       environments:
         - environment_key: default
           spec:
-            environment_version: "2"
+            environment_version: "2"
