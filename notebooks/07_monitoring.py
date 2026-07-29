@@ -37,7 +37,7 @@ except Exception:
 # COMMAND ----------
 
 from src.shared.utils.config_loader import load_config
-from src.shared.logger.pipeline_logger import PipelineLogger
+from src.shared.logger import PipelineLogger
 
 # COMMAND ----------
 

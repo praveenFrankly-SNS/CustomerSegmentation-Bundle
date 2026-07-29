@@ -33,7 +33,7 @@ except Exception:
 # COMMAND ----------
 
 from src.shared.utils.config_loader import load_config
-from src.shared.logger.pipeline_logger import PipelineLogger
+from src.shared.logger import PipelineLogger
 from src.pipelines.ml.segmentation.customer_segmentation import CustomerSegmentationModel
 
 # COMMAND ----------
@@ -44,8 +44,29 @@ from src.pipelines.ml.segmentation.customer_segmentation import CustomerSegmenta
 
 spark = SparkSession.builder.getOrCreate()
 cfg       = load_config()
-model_cfg = cfg.get("clustering", {})
-model_cfg["mlflow"] = cfg.get("mlflow", {})
+
+# Load models config from config/models.yml
+import yaml
+try:
+    from src.shared.utils.config_loader import get_project_root
+    project_root = get_project_root()
+    models_cfg_path = project_root / "config" / "models.yml"
+    with open(models_cfg_path) as f:
+        models_cfg = yaml.safe_load(f) or {}
+except Exception as ex:
+    print(f"[WARN] Failed to load config/models.yml: {ex}")
+    models_cfg = {}
+
+merged_cfg = {**cfg, **models_cfg}
+
+model_cfg = {
+    "features": merged_cfg.get("features", []),
+    "k_min": merged_cfg.get("model", {}).get("parameters", {}).get("k_min", 3),
+    "k_max": merged_cfg.get("model", {}).get("parameters", {}).get("k_max", 7),
+    "seed": merged_cfg.get("model", {}).get("parameters", {}).get("seed", 42),
+    "min_silhouette_threshold": merged_cfg.get("model", {}).get("min_silhouette_threshold", 0.25),
+    "mlflow": merged_cfg.get("mlflow", {})
+}
 
 catalog = cfg["pipeline"]["catalog"]
 gold    = cfg["pipeline"]["gold_schema"]

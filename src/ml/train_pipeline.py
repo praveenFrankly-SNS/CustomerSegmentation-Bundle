@@ -1,5 +1,11 @@
+# =====================================================================
+# Customer Segmentation — ML: Scikit-Learn Train Pipeline Orchestrator
+# =====================================================================
+# Orchestrates local Pandas/Scikit-Learn model training on serverless.
+# =====================================================================
+
 from pyspark.sql import DataFrame
-from pyspark.ml import PipelineModel
+from sklearn.pipeline import Pipeline
 from src.ml.feature_selection import select_features
 from src.ml.preprocessing import preprocess_data
 from src.ml.pipeline import build_pipeline
@@ -7,7 +13,7 @@ from src.shared.logger import get_logger
 
 logger = get_logger("ml_training")
 
-def run_training_pipeline(features_df: DataFrame, config: dict, model_save_path: str = None) -> PipelineModel:
+def run_training_pipeline(features_df: DataFrame, config: dict, model_save_path: str = None) -> Pipeline:
     """
     Orchestrates the training pipeline: feature selection, preprocessing, pipeline fitting.
     """
@@ -19,13 +25,14 @@ def run_training_pipeline(features_df: DataFrame, config: dict, model_save_path:
     # 2. Preprocessing (missing values and outlier capping)
     preprocessed_df = preprocess_data(selected_df, features)
     
-    # 3. Build Spark ML Pipeline
+    # Convert Spark DataFrame to Pandas for serverless compatible local ML training
+    pdf = preprocessed_df.select(features).toPandas()
+    
+    # 3. Build Scikit-Learn Pipeline
     pipeline = build_pipeline(config)
     
     # 4. Train/Fit PipelineModel
-    model = pipeline.fit(preprocessed_df)
+    pipeline.fit(pdf)
     
-    # 5. Model persistence skipped for Phase 5
-    logger.info("Model persistence skipped. This will be implemented in the MLflow phase.")
-    
-    return model
+    logger.info("Fitted Scikit-Learn clustering model pipeline successfully.")
+    return pipeline

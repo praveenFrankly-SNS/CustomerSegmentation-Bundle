@@ -32,7 +32,7 @@ except Exception:
 # COMMAND ----------
 
 from src.shared.utils.config_loader import load_config
-from src.shared.logger.pipeline_logger import PipelineLogger
+from src.shared.logger import PipelineLogger
 
 # COMMAND ----------
 
@@ -77,7 +77,9 @@ print(f"✓ Loaded {customer_profiles.count()} joined customer-segment rows")
 customer_profiles.createOrReplaceTempView("v_customer_behavior_segments")
 spark.sql(f"""
     CREATE OR REPLACE VIEW {catalog}.{gold}.v_customer_behavior_segments AS
-    SELECT * FROM v_customer_behavior_segments
+    SELECT f.*, s.segment_id, s.segment_label
+    FROM {catalog}.{gold}.customer_features f
+    INNER JOIN {catalog}.{gold}.customer_segments s ON f.customer_id = s.customer_id
 """)
 logger.info("Behaviour view registered")
 print(f"✓ View registered: {catalog}.{gold}.v_customer_behavior_segments")

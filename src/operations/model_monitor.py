@@ -16,7 +16,7 @@ from pyspark.sql import SparkSession
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.shared.utils.config_loader import load_config, add_project_to_path
-from src.shared.logger.pipeline_logger import PipelineLogger
+from src.shared.logger import PipelineLogger
 
 add_project_to_path()
 
@@ -26,11 +26,33 @@ DEGRADATION_THRESHOLD_PCT = 10.0  # alert if silhouette drops >10%
 def main():
     spark = SparkSession.builder.getOrCreate()
     cfg     = load_config()
-    catalog = cfg["pipeline"]["catalog"]
+
+    # Load models config from config/models.yml
+    import yaml
+    try:
+        from src.shared.utils.config_loader import get_project_root
+        project_root = get_project_root()
+        models_cfg_path = project_root / "config" / "models.yml"
+        with open(models_cfg_path) as f:
+            models_cfg = yaml.safe_load(f) or {}
+    except Exception as ex:
+        print(f"[WARN] Failed to load config/models.yml: {ex}")
+        models_cfg = {}
+
+    merged_cfg = {**cfg, **models_cfg}
+
+    catalog = merged_cfg["pipeline"]["catalog"]
     run_id  = str(uuid.uuid4())
 
-    model_cfg   = cfg.get("clustering", {})
-    mlflow_cfg  = cfg.get("mlflow", {})
+    model_cfg   = {
+        "features": merged_cfg.get("features", []),
+        "k_min": merged_cfg.get("model", {}).get("parameters", {}).get("k_min", 3),
+        "k_max": merged_cfg.get("model", {}).get("parameters", {}).get("k_max", 7),
+        "seed": merged_cfg.get("model", {}).get("parameters", {}).get("seed", 42),
+        "min_silhouette_threshold": merged_cfg.get("model", {}).get("min_silhouette_threshold", 0.25),
+        "mlflow": merged_cfg.get("mlflow", {})
+    }
+    mlflow_cfg  = merged_cfg.get("mlflow", {})
     exp_path    = mlflow_cfg.get("experiment_path", "/Shared/Customer_Segmentation_ML")
     model_name  = mlflow_cfg.get("registered_model_name", "customer_segmentation_kmeans")
 

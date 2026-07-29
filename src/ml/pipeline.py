@@ -1,10 +1,17 @@
-from pyspark.ml import Pipeline
-from pyspark.ml.feature import VectorAssembler, StandardScaler, MinMaxScaler
-from pyspark.ml.clustering import KMeans, BisectingKMeans
+# =====================================================================
+# Customer Segmentation — ML: Scikit-Learn Pipeline Builder
+# =====================================================================
+# Constructs a Scikit-Learn Pipeline bundling Scaler and KMeans.
+# Designed for compatibility with Databricks Serverless / Spark Connect compute.
+# =====================================================================
+
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler, MinMaxScaler
+from sklearn.cluster import KMeans
 
 def build_pipeline(config: dict) -> Pipeline:
     """
-    Constructs a PySpark ML Pipeline bundling VectorAssembler, Scaler, and Clustering algorithm.
+    Constructs a Scikit-Learn Pipeline bundling Scaler and Clustering algorithm.
     """
     features = config.get("features", [])
     scaling_method = config.get("scaling", {}).get("method", "standard").lower()
@@ -15,45 +22,22 @@ def build_pipeline(config: dict) -> Pipeline:
     k = params.get("k", 5)
     seed = params.get("seed", 42)
     
-    # Stage 1: Vector Assembler
-    assembler = VectorAssembler(
-        inputCols=features,
-        outputCol="raw_features",
-        handleInvalid="keep"
-    )
-    
-    # Stage 2: Feature Scaling
+    # Scaling stage
     if scaling_method == "minmax":
-        scaler = MinMaxScaler(
-            inputCol="raw_features",
-            outputCol="scaled_features"
-        )
+        scaler = MinMaxScaler()
     else:
-        # Default to StandardScaler
-        scaler = StandardScaler(
-            inputCol="raw_features",
-            outputCol="scaled_features",
-            withStd=True,
-            withMean=True
-        )
+        scaler = StandardScaler()
         
-    # Stage 3: Clustering Estimator
+    # Clustering estimator stage
     if algorithm == "bisecting_kmeans":
-        clusterer = BisectingKMeans(
-            featuresCol="scaled_features",
-            predictionCol="prediction",
-            k=k,
-            seed=seed
-        )
+        try:
+            from sklearn.cluster import BisectingKMeans
+            clusterer = BisectingKMeans(n_clusters=k, random_state=seed)
+        except ImportError:
+            clusterer = KMeans(n_clusters=k, random_state=seed, n_init='auto')
     else:
-        # Default to KMeans
-        clusterer = KMeans(
-            featuresCol="scaled_features",
-            predictionCol="prediction",
-            k=k,
-            seed=seed
-        )
+        clusterer = KMeans(n_clusters=k, random_state=seed, n_init='auto')
         
     # Assemble Pipeline
-    pipeline = Pipeline(stages=[assembler, scaler, clusterer])
+    pipeline = Pipeline([('scaler', scaler), ('clusterer', clusterer)])
     return pipeline

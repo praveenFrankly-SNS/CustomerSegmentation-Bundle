@@ -1,50 +1,63 @@
-from pyspark.ml import PipelineModel
-from pyspark.ml.evaluation import ClusteringEvaluator
-from pyspark.sql import DataFrame
+# =====================================================================
+# Customer Segmentation — Evaluation: Metrics Utilities
+# =====================================================================
+# Computes Silhouette, Davies-Bouldin, and Inertia metrics using Scikit-Learn.
+# Fully compatible with Databricks Serverless Compute / Spark Connect.
+# =====================================================================
 
-def compute_evaluation_metrics(predictions_df: DataFrame, model: PipelineModel) -> dict:
+from sklearn.metrics import silhouette_score, davies_bouldin_score
+from pyspark.sql import DataFrame
+import numpy as np
+
+def compute_evaluation_metrics(predictions_df: DataFrame, model) -> dict:
     """
     Computes standard clustering metrics: Silhouette score, Davies-Bouldin index, and Inertia.
     """
     metrics = {}
     
-    # 1. Compute Silhouette Score
-    eval_silhouette = ClusteringEvaluator(
-        featuresCol="scaled_features",
-        predictionCol="prediction",
-        metricName="silhouette"
-    )
     try:
-        metrics["silhouette_score"] = eval_silhouette.evaluate(predictions_df)
+        # Determine feature columns
+        if hasattr(model, 'feature_names_in_'):
+            features = list(model.feature_names_in_)
+        else:
+            # Fallback expected features
+            default_features = [
+                "tenure_days", "total_orders", "total_spend", "avg_order_value", 
+                "recency_days", "promo_use_ratio", "loyalty_points", "loyalty_tier_code"
+            ]
+            features = [c for c in default_features if c in predictions_df.columns]
+            
+        pdf = predictions_df.select(features + ["prediction"]).toPandas()
+        X = pdf[features].values
+        labels = pdf["prediction"].values
+        
+        # Transform features using pipeline scaler
+        if hasattr(model, 'named_steps') and 'scaler' in model.named_steps:
+            X_scaled = model.named_steps['scaler'].transform(pdf[features])
+        else:
+            from sklearn.preprocessing import StandardScaler
+            X_scaled = StandardScaler().fit_transform(X)
+            
+        # 1. Compute Silhouette Score
+        metrics["silhouette_score"] = float(silhouette_score(X_scaled, labels))
     except Exception as e:
         metrics["silhouette_score"] = float('nan')
         metrics["silhouette_error"] = str(e)
         
-    # 2. Compute Davies-Bouldin Index (using scikit-learn for compatibility and safety)
+    # 2. Compute Davies-Bouldin Index
     try:
-        from sklearn.metrics import davies_bouldin_score
-        import numpy as np
-        
-        # Sample to 50k rows max to avoid driver OOM for large datasets
-        total_rows = predictions_df.count()
-        if total_rows > 50000:
-            sample_df = predictions_df.sample(withReplacement=False, fraction=50000.0 / total_rows, seed=42)
-        else:
-            sample_df = predictions_df
-            
-        pdf = sample_df.select("scaled_features", "prediction").toPandas()
-        X = np.array([v.toArray() for v in pdf["scaled_features"]])
-        labels = pdf["prediction"].values
-        
-        metrics["davies_bouldin_index"] = float(davies_bouldin_score(X, labels))
+        metrics["davies_bouldin_index"] = float(davies_bouldin_score(X_scaled, labels))
     except Exception as e:
         metrics["davies_bouldin_index"] = float('nan')
         metrics["davies_bouldin_error"] = str(e)
         
-    # 3. Retrieve Inertia (Within-Cluster Sum of Squared Errors / WCSS) from KMeans stage
+    # 3. Retrieve Inertia (WCSS) from KMeans stage
     try:
-        kmeans_model = model.stages[-1]
-        metrics["inertia"] = kmeans_model.summary.trainingCost
+        if hasattr(model, 'named_steps'):
+            kmeans_stage = model.named_steps.get('kmeans') or model.named_steps.get('clusterer')
+            metrics["inertia"] = float(kmeans_stage.inertia_)
+        else:
+            metrics["inertia"] = float('nan')
     except Exception as e:
         metrics["inertia"] = float('nan')
         metrics["inertia_error"] = str(e)

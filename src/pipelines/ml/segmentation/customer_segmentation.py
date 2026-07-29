@@ -1,33 +1,36 @@
 # =====================================================================
 # Customer Segmentation — ML: CustomerSegmentationModel Class
 # =====================================================================
-# Encapsulates K-Means fit, evaluate, predict, and register logic.
-# Can be imported by other accelerators (CLV, Churn, Recommendations).
+# Encapsulates Scikit-Learn K-Means fit, evaluate, predict, and register logic.
+# Designed for compatibility with Databricks Serverless / Spark Connect compute.
 # =====================================================================
 
+import time
 from typing import Dict, Optional, Tuple
 
 import mlflow
-import mlflow.spark
-from pyspark.ml.clustering import KMeans, KMeansModel
-from pyspark.ml.evaluation import ClusteringEvaluator
-from pyspark.ml.feature import VectorAssembler, StandardScaler
+import mlflow.sklearn
+try:
+    import mlflow.tracking._model_registry.utils
+    mlflow.tracking._model_registry.utils._get_registry_uri_from_spark_session = lambda: "databricks-uc"
+except Exception:
+    pass
+
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import silhouette_score
+from sklearn.pipeline import Pipeline
 from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql.types import IntegerType
 
 
 class CustomerSegmentationModel:
     """
-    Encapsulates the full K-Means segmentation workflow:
-    - Feature assembly and standardisation
+    Encapsulates the full Scikit-Learn K-Means segmentation workflow:
+    - Standardisation using StandardScaler
     - Hyperparameter search (k_min to k_max) with silhouette evaluation
-    - Final model training and MLflow registration
+    - Final model training and MLflow registration using Pipeline
     - Batch prediction on new feature data
-
-    Usage:
-        model = CustomerSegmentationModel(spark, cfg)
-        model.fit(features_df)
-        predictions_df = model.predict(features_df)
-        model.register(catalog="cs_prod")
     """
 
     def __init__(self, spark: SparkSession, model_cfg: dict, run_id: str):
@@ -50,28 +53,8 @@ class CustomerSegmentationModel:
         self.best_k: Optional[int] = None
         self.best_silhouette: float = -1.0
         self.silhouette_scores: Dict[int, float] = {}
-        self._scaler_model = None
-        self._final_model: Optional[KMeansModel] = None
-        self._scaled_df: Optional[DataFrame] = None
+        self._pipeline: Optional[Pipeline] = None
         self._mlflow_run_id: Optional[str] = None
-
-    # ── Internal helpers ──────────────────────────────────────────────
-
-    def _assemble_and_scale(self, df: DataFrame) -> DataFrame:
-        """Assembles feature vector and applies StandardScaler."""
-        assembler = VectorAssembler(
-            inputCols=self.feature_cols,
-            outputCol="features_raw",
-            handleInvalid="skip",
-        )
-        assembled = assembler.transform(df)
-        if self._scaler_model is None:
-            scaler = StandardScaler(
-                inputCol="features_raw", outputCol="features",
-                withStd=True, withMean=True,
-            )
-            self._scaler_model = scaler.fit(assembled)
-        return self._scaler_model.transform(assembled)
 
     # ── Public API ────────────────────────────────────────────────────
 
@@ -81,25 +64,24 @@ class CustomerSegmentationModel:
         trains the final model on best_k, and logs all runs to MLflow.
         """
         mlflow.set_experiment(self.experiment_path)
-        self._scaled_df = self._assemble_and_scale(features_df)
-        evaluator = ClusteringEvaluator(
-            predictionCol="prediction",
-            featuresCol="features",
-            metricName="silhouette",
-            distanceMeasure="squaredEuclidean",
-        )
+        
+        # Convert Spark DataFrame to Pandas for serverless compatible local ML training
+        pdf = features_df.select(self.feature_cols).toPandas()
+        
+        # Handle scaling separately for silhouette search
+        scaler = StandardScaler()
+        scaled_data = scaler.fit_transform(pdf)
 
+        evaluator_score = -1.0
+        
         with mlflow.start_run(run_name="KMeans_Hyperparameter_Study") as parent:
             mlflow.set_tag("pipeline_run_id", self.run_id)
             for k in range(self.k_min, self.k_max + 1):
                 with mlflow.start_run(run_name=f"KMeans_k_{k}", nested=True):
-                    km = KMeans(
-                        featuresCol="features", predictionCol="prediction",
-                        k=k, seed=self.seed,
-                    )
-                    m = km.fit(self._scaled_df)
-                    preds = m.transform(self._scaled_df)
-                    score = evaluator.evaluate(preds)
+                    km = KMeans(n_clusters=k, random_state=self.seed, n_init='auto')
+                    labels = km.fit_predict(scaled_data)
+                    
+                    score = float(silhouette_score(scaled_data, labels))
                     self.silhouette_scores[k] = score
 
                     mlflow.log_param("k", k)
@@ -117,30 +99,38 @@ class CustomerSegmentationModel:
                 "silhouette_scores.json",
             )
 
-        # Train final model on best_k
+        # Train final pipeline (StandardScaler + KMeans) on best_k
+        self._pipeline = Pipeline([
+            ('scaler', StandardScaler()),
+            ('kmeans', KMeans(n_clusters=self.best_k, random_state=self.seed, n_init='auto'))
+        ])
+        self._pipeline.fit(pdf)
+
         with mlflow.start_run(run_name="Final_Segmentation_Model") as run:
             self._mlflow_run_id = run.info.run_id
             mlflow.set_tag("pipeline_run_id", self.run_id)
             mlflow.set_tag("feature_count", str(len(self.feature_cols)))
 
-            km_final = KMeans(
-                featuresCol="features", predictionCol="prediction",
-                k=self.best_k, seed=self.seed,
-            )
-            self._final_model = km_final.fit(self._scaled_df)
-
             mlflow.log_param("final_k", self.best_k)
             mlflow.log_metric("final_silhouette_score", self.best_silhouette)
-            mlflow.spark.log_model(self._final_model, "kmeans_model")
+            mlflow.sklearn.log_model(self._pipeline, "kmeans_model")
 
         return self
 
     def predict(self, features_df: DataFrame) -> DataFrame:
         """Scales input features and returns cluster predictions."""
-        if self._final_model is None:
+        if self._pipeline is None:
             raise RuntimeError("Model not trained. Call fit() first.")
-        scaled = self._assemble_and_scale(features_df)
-        return self._final_model.transform(scaled)
+            
+        # Convert to Pandas for serverless compatible local driver predictions
+        pdf = features_df.toPandas()
+        features_only = pdf[self.feature_cols]
+        predictions = self._pipeline.predict(features_only)
+        pdf["prediction"] = predictions.astype(int)
+        
+        # Build target Spark schema preserving original schema and types
+        schema = features_df.schema.add("prediction", IntegerType(), True)
+        return self.spark.createDataFrame(pdf, schema=schema)
 
     def silhouette_passes_threshold(self) -> bool:
         """Returns True if best silhouette >= configured minimum threshold."""

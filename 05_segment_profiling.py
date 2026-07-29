@@ -28,7 +28,9 @@ customer_profiles = features.join(segments, "customer_id", "inner")
 customer_profiles.createOrReplaceTempView("v_customer_behavior_segments")
 spark.sql(f"""
 CREATE OR REPLACE VIEW {target_catalog}.gold.v_customer_behavior_segments AS 
-SELECT * FROM v_customer_behavior_segments
+SELECT f.*, s.segment_id, s.segment_label
+FROM {target_catalog}.gold.customer_features f
+INNER JOIN {target_catalog}.gold.customer_segments s ON f.customer_id = s.customer_id
 """)
 
 # %%

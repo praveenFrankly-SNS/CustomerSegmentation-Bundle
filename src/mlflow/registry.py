@@ -1,4 +1,10 @@
+import mlflow
 import mlflow.spark
+try:
+    import mlflow.tracking._model_registry.utils
+    mlflow.tracking._model_registry.utils._get_registry_uri_from_spark_session = lambda: "databricks-uc"
+except Exception:
+    pass
 from src.shared.logger import get_logger
 
 logger = get_logger("mlflow_registry")

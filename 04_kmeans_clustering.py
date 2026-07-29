@@ -6,6 +6,11 @@
 # %%
 import mlflow
 import mlflow.spark
+try:
+    import mlflow.tracking._model_registry.utils
+    mlflow.tracking._model_registry.utils._get_registry_uri_from_spark_session = lambda: "databricks-uc"
+except Exception:
+    pass
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, concat, lit
 from pyspark.ml.feature import VectorAssembler, StandardScaler

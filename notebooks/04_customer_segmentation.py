@@ -41,6 +41,11 @@ from src.evaluation.report import generate_evaluation_report
 
 import mlflow
 import mlflow.spark
+try:
+    import mlflow.tracking._model_registry.utils
+    mlflow.tracking._model_registry.utils._get_registry_uri_from_spark_session = lambda: "databricks-uc"
+except Exception:
+    pass
 
 # COMMAND ----------
 # Initialize Spark

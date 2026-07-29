@@ -21,7 +21,7 @@ from pyspark.sql.functions import col, count, avg, round as _round, lit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from src.shared.utils.config_loader import load_config, add_project_to_path
-from src.shared.logger.pipeline_logger import PipelineLogger
+from src.shared.logger import PipelineLogger
 
 add_project_to_path()
 
@@ -45,7 +45,9 @@ def main():
     customer_profiles.createOrReplaceTempView("v_customer_behavior_segments")
     spark.sql(f"""
         CREATE OR REPLACE VIEW {catalog}.{gold}.v_customer_behavior_segments AS
-        SELECT * FROM v_customer_behavior_segments
+        SELECT f.*, s.segment_id, s.segment_label
+        FROM {catalog}.{gold}.customer_features f
+        INNER JOIN {catalog}.{gold}.customer_segments s ON f.customer_id = s.customer_id
     """)
     logger.info("Behaviour view registered")
 

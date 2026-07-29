@@ -20,7 +20,7 @@ from pyspark.sql.types import (
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.shared.utils.config_loader import load_config, add_project_to_path
-from src.shared.logger.pipeline_logger import PipelineLogger
+from src.shared.logger import PipelineLogger
 
 add_project_to_path()
 
